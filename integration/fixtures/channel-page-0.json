@@ -1,0 +1,17 @@
+{
+  "nb_videos": 2,
+  "nb_per_page": 1,
+  "current_page": 0,
+  "videos": [
+    {
+      "eid": "fixtureid",
+      "u": "/video.fixtureid/_",
+      "tf": "Fixture public video",
+      "d": "1:27",
+      "il": "https://cdn1-pic.xvideos-cdn.com/fixture-cover.jpg",
+      "p": "fixture-creator",
+      "pn": "Fixture creator",
+      "ut": 1793491200
+    }
+  ]
+}

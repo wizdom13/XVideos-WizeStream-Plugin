@@ -1,0 +1,184 @@
+name: XVideos plugin CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xvideos-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WIZESTREAM_HOST_COMMIT: 375ceaeaf39c1edd4fb2e49410a692555619bf41
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out this plugin
+        uses: actions/checkout@v6
+        with:
+          path: plugin
+
+      - name: Check out the pinned WizeStream host
+        uses: actions/checkout@v6
+        with:
+          repository: wizdom13/WizeStream
+          ref: ${{ env.WIZESTREAM_HOST_COMMIT }}
+          path: host
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: 21.0.12+8.0.LTS
+          distribution: temurin
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Install the host Android compiler profile
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0"
+
+      - name: Export the host plugin SDK
+        working-directory: host
+        run: >-
+          ./gradlew :app:pluginSdkJar --stacktrace -DskipFormatKtlint --max-workers=2
+          '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+
+      - name: Run offline extractor tests and build the DEX package
+        working-directory: host
+        run: >-
+          ./gradlew -p ../plugin
+          "-PpluginSdkJar=$GITHUB_WORKSPACE/host/app/build/outputs/plugin-sdk/wizestream-plugin-api.jar"
+          test pluginPackage --stacktrace --max-workers=2
+
+      - name: Verify repository signing with a temporary test key
+        working-directory: host
+        run: |
+          ./gradlew -p ../plugin \
+            "-PpluginSdkJar=$GITHUB_WORKSPACE/host/app/build/outputs/plugin-sdk/wizestream-plugin-api.jar" \
+            "-PpluginSigningKey=$RUNNER_TEMP/xvideos-ci-key.pk8" \
+            "-PpluginPublicKey=$RUNNER_TEMP/xvideos-ci-public.der" \
+            generateSigningKey repositoryIndex --stacktrace --max-workers=2
+          printf '%s\n' 'CI TEST ONLY: signed with a temporary key. Do not publish these files as a release.' \
+            > "$GITHUB_WORKSPACE/plugin/build/repo/CI-TEST-ONLY.txt"
+
+      - name: Upload the test-only package
+        uses: actions/upload-artifact@v7
+        with:
+          name: xvideos-ci-test-package
+          path: plugin/build/repo/*
+          if-no-files-found: error
+
+      - name: Upload offline test reports
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: xvideos-jvm-tests
+          path: |
+            plugin/build/reports/tests/test/**
+            plugin/build/test-results/test/**
+          if-no-files-found: ignore
+
+  minified-host:
+    needs: build-and-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [24, 35]
+    steps:
+      - name: Check out this plugin
+        uses: actions/checkout@v6
+        with:
+          path: plugin
+
+      - name: Check out the pinned WizeStream host
+        uses: actions/checkout@v6
+        with:
+          repository: wizdom13/WizeStream
+          ref: ${{ env.WIZESTREAM_HOST_COMMIT }}
+          path: host
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: 21.0.12+8.0.LTS
+          distribution: temurin
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Reserve space for the Android build and emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h "$GITHUB_WORKSPACE" "$ANDROID_HOME"
+          free -h
+
+      - name: Install the host Android compiler profile
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.1.0"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Download this commit's test-only package
+        uses: actions/download-artifact@v8
+        with:
+          name: xvideos-ci-test-package
+          path: host/app/build/generated/plugin-test-assets/xvideos-package
+
+      - name: Add repository-owned compatibility tests to the isolated host checkout
+        run: |
+          mkdir -p host/app/src/androidTest/java/org/schabi/newpipe/plugin
+          cp plugin/integration/android/XVideosPackageCompatibilityTest.kt \
+            host/app/src/androidTest/java/org/schabi/newpipe/plugin/
+          cat plugin/integration/android/xvideos-host-test.pro >> host/app/plugin-compatibility-test.pro
+          cp -R plugin/integration/fixtures \
+            host/app/build/generated/plugin-test-assets/xvideos-fixtures
+
+      - name: Build the minified host and test APKs before starting the emulator
+        working-directory: host
+        run: >-
+          ./gradlew :app:assemblePluginCompatibility :app:assemblePluginCompatibilityAndroidTest
+          -PpluginCompatibilityTest=true -PreleaseAbi=x86_64
+          -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.plugin.XVideosPackageCompatibilityTest
+          -Pkotlin.compiler.execution.strategy=in-process
+          --stacktrace --no-daemon --max-workers=1
+          '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+
+      - name: Load and exercise the signed DEX against the minified host
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: default
+          arch: x86_64
+          force-avd-creation: true
+          disk-size: 2G
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: >-
+            cd host && ./gradlew connectedPluginCompatibilityAndroidTest
+            -PpluginCompatibilityTest=true -PreleaseAbi=x86_64
+            -Pandroid.testInstrumentationRunnerArguments.class=org.schabi.newpipe.plugin.XVideosPackageCompatibilityTest
+            -Pkotlin.compiler.execution.strategy=in-process
+            --stacktrace --no-daemon --max-workers=1
+            '-Dorg.gradle.jvmargs=-Xmx2048M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+
+      - name: Upload Android compatibility reports
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: xvideos-minified-host-api${{ matrix.api-level }}
+          path: |
+            host/app/build/reports/androidTests/connected/**
+            host/app/build/outputs/androidTest-results/connected/**
+          if-no-files-found: ignore
