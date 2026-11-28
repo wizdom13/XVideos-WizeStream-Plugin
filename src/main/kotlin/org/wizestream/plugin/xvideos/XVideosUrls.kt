@@ -103,7 +103,7 @@ internal object XVideosUrls {
 
     fun listingUrl(page: Int = 0): String {
         require(page in 0..MAX_PAGE) { "Page is outside the supported range" }
-        return "$BASE_URL/new/$page"
+        return if (page == 0) "$BASE_URL/" else "$BASE_URL/new/$page"
     }
 
     fun siteUrl(url: String): String {

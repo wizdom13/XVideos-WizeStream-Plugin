@@ -105,7 +105,8 @@ class XVideosService(id: Int) : StreamingService(
 private class VideosLinkHandlerFactory : ListLinkHandlerFactory() {
     override fun getId(url: String): String {
         val uri = URI(XVideosUrls.siteUrl(url))
-        if (uri.rawPath != URI(XVideosUrls.listingUrl()).rawPath || !uri.rawQuery.isNullOrEmpty()) {
+        // Existing saved kiosk URLs used /new/0; fromUrl maps them to the homepage.
+        if (uri.rawPath !in setOf("", "/", "/new/0") || !uri.rawQuery.isNullOrEmpty()) {
             throw ParsingException("Not the XVideos discovery listing")
         }
         return XVideosService.VIDEOS_KIOSK
