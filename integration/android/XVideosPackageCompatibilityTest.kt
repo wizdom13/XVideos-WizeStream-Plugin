@@ -190,6 +190,48 @@ class XVideosPackageCompatibilityTest {
     }
 
     @Test
+    fun embeddedRelatedVideosKeepTheirPublicIdentityAndMetadataWithoutExtraRequests() {
+        val video = StreamInfo.getInfo(service, WATCH_URL)
+        assertTrue(video.errors.toString(), video.errors.isEmpty())
+        val related = video.relatedItems.map { it as StreamInfoItem }
+        // The fixture contains this video and two aliases of the first recommendation.
+        // Public watch URLs, rather than the different internal numeric IDs, define identity.
+        assertEquals(
+            listOf("relatedfixture", "secondrelated", "anonymousrelated"),
+            related.map { service.streamLHFactory.getId(it.url) }
+        )
+        assertTrue(related.all { it.serviceId == SERVICE_ID && it.streamType == StreamType.VIDEO_STREAM })
+
+        val first = related[0]
+        assertEquals("$BASE_URL/video.relatedfixture/fixture_related_video", first.url)
+        assertEquals("Fixture related & video", first.name)
+        assertEquals(120L, first.duration)
+        assertEquals(1_200_000L, first.viewCount)
+        assertEquals("https://cdn1-pic.xvideos-cdn.com/related-1.jpg", first.thumbnailUrl)
+        assertEquals("Fixture related creator", first.uploaderName)
+        assertEquals("$BASE_URL/profiles/related-creator", first.uploaderUrl)
+        assertTrue(service.channelLHFactory.acceptUrl(first.uploaderUrl))
+
+        val second = related[1]
+        assertEquals("$BASE_URL/video.secondrelated/fixture_second_video", second.url)
+        assertEquals("Fixture second & recommendation", second.name)
+        assertEquals(65L, second.duration)
+        assertEquals(2_500L, second.viewCount)
+        assertEquals("https://cdn1-pic.xvideos-cdn.com/second-1.jpg", second.thumbnailUrl)
+        assertEquals("Fixture fallback creator", second.uploaderName)
+        assertEquals("", second.uploaderUrl)
+
+        val withoutUploader = related[2]
+        assertEquals("$BASE_URL/video.anonymousrelated/fixture_anonymous_video", withoutUploader.url)
+        assertEquals("Fixture recommendation without a creator", withoutUploader.name)
+        assertEquals("", withoutUploader.uploaderName)
+        assertEquals("", withoutUploader.uploaderUrl)
+        assertEquals(listOf(WATCH_URL), offline.requests)
+        assertEquals(1, offline.asyncRequests)
+        assertTrue(offline.calls.single().isFinished)
+    }
+
+    @Test
     fun hlsOnlyVideoRemainsAvailableToTheHostDownloadAction() {
         offline.hlsOnly = true
         val video = StreamInfo.getInfo(service, WATCH_URL)

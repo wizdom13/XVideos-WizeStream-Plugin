@@ -4,7 +4,7 @@ A Kotlin service plugin implementing **native WizeStream plugin API 2.0**. It ad
 **XVideos** to WizeStream's service selector and uses the host's networking, player,
 search, subscriptions, history, local playlists, and download interface.
 
-- **Plugin:** `org.wizestream.plugin.xvideos`, version **1.0.1** (`versionCode: 2`).
+- **Plugin:** `org.wizestream.plugin.xvideos`, version **1.0.2** (`versionCode: 3`).
 - **Host:** WizeStream **1.54.0 or newer** (`versionCode: 1054000`). This baseline includes
   the native-plugin release compatibility fix and completed-HLS download support.
 - **Android:** **7/API 24 or newer**.
@@ -28,7 +28,7 @@ search, subscriptions, history, local playlists, and download interface.
 | Playback | Expose advertised progressive MP4 files and HLS manifests through the host player. |
 | Downloads | Return real MP4 sources to WizeStream's normal download dialog. For HLS-only videos, WizeStream 1.54.0 can offer its supported completed-HLS-to-MP4 download path. |
 | Metadata | Extract available titles, thumbnails, duration, uploader details, counters, and structured upload dates. Missing metadata stays unknown. |
-| Related items | Read supported video cards already embedded in the watch page. A page without such cards may have an empty Related items tab. |
+| Related items | Read the watch page's embedded `video_related` JSON recommendations and supported related video cards. Preserve public video links and available metadata, excluding the current video and duplicates. Pages without recommendations can still have an empty Related items tab. |
 | Service icon | Load the plugin's dedicated, theme-tinted **XV** icon from the signed package. |
 | Saved items | Retain the host-assigned service ID so history, local playlists, and channel subscriptions keep their identity across plugin updates. |
 
@@ -36,7 +36,12 @@ Search and channel continuations stay within the original query or channel and m
 Recognized advertisements, duplicate videos, and invalid links are excluded. Uploader navigation
 uses published channel links; an uploader name alone does not create a guessed profile URL.
 
-Version **1.0.1** corrects the initial discovery URL used by 1.0.0. Saved `/new/0` kiosk links
+Version **1.0.2** fixes empty related lists on pages whose recommendations are supplied in an
+inline JSON array. It reads this data from the existing watch-page response, without running
+JavaScript or making another request. Missing optional metadata stays unknown, and malformed
+recommendations do not prevent otherwise usable playback.
+
+Version **1.0.1** corrected the initial discovery URL used by 1.0.0. Saved `/new/0` kiosk links
 open the homepage, and later pages continue through the site's `/new/1`, `/new/2`, and subsequent
 links.
 
@@ -134,7 +139,7 @@ plugin_sdk_jar="$PWD/app/build/outputs/plugin-sdk/wizestream-plugin-api.jar"
 ```
 
 Use existing checkouts if already available. The package is created at
-`XVideos-WizeStream-Plugin/build/repo/xvideos-wizestream-2.ppp`.
+`XVideos-WizeStream-Plugin/build/repo/xvideos-wizestream-3.ppp`.
 
 ### Windows PowerShell
 
@@ -239,7 +244,7 @@ removes temporary key files afterward. GitHub supplies its publication token aut
 
 Merge the workflow into `main` and configure the secret. Successful **XVideos plugin CI** for a
 push to the current `main` commit starts publication automatically. The workflow creates or
-updates the rolling **`repo`** release with `xvideos-wizestream-2.ppp` and its matching `index.json`.
+updates the rolling **`repo`** release with `xvideos-wizestream-3.ppp` and its matching `index.json`.
 The package filename follows the manifest's `versionCode` for later releases.
 
 To publish after adding the secret or recover from a failed publication, open **Actions → Release
@@ -307,7 +312,10 @@ are included; the transparent, single-color image follows the host's light/dark 
 
 The implementation follows the native contract and packaging approach used by the
 [PornHub WizeStream plugin](https://github.com/wizdom13/PornHub-WizeStream-Plugin). Public player
-and channel field formats were checked against existing provider extractors; tests use synthetic,
-non-explicit fixtures. Provider names identify the supported service and do not imply affiliation.
+and channel field formats were checked against existing provider extractors. Embedded related
+array fields were checked against [lustpress](https://github.com/sinkaroid/lustpress/blob/1ac6173e0475d81a6e2ae17cea6d1f7f40b6cd34/src/providers/xvideos/parse.rs)
+and [node-xvdl](https://github.com/twlite/node-xvdl/blob/013516edd50aadd4c9a573b7dfe6e554664eafa3/src/Util.js).
+Tests use synthetic, non-explicit fixtures. Provider names identify the supported service and do
+not imply affiliation.
 
 Licensed under **GPL-3.0-or-later**; see [LICENSE](LICENSE).
