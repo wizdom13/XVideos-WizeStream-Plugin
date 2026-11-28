@@ -1,254 +1,309 @@
-# WizeStream Plugin Template
+# XVideos for WizeStream
 
-A standalone Kotlin project for **native WizeStream plugin API 2.0**. It builds a signed
-`.ppp` package and a JSON repository index that WizeStream can install.
+A Kotlin service plugin implementing **native WizeStream plugin API 2.0**. It adds
+**XVideos** to WizeStream's service selector and uses the host's networking, player,
+search, subscriptions, history, local playlists, and download interface.
 
-The included **WizeStream Example** service is a developer skeleton. Its URL handlers and
-extractors still need implementation; the example does not provide a working streaming service.
+- **Plugin:** `org.wizestream.plugin.xvideos`, version **1.0.0** (`versionCode: 1`).
+- **Host:** WizeStream **1.54.0 or newer** (`versionCode: 1054000`). This baseline includes
+  the native-plugin release compatibility fix and completed-HLS download support.
+- **Android:** **7/API 24 or newer**.
+- **Contract:** `host: "wizestream"`, `apiVersion: "2.0"`.
+- **Access:** public, anonymous content; no account or API key is required by the plugin.
+- **Audience:** adults only. The signed catalog entry declares `nsfw: true`, and extracted
+  videos report an age limit of **18**.
 
-- [WizeStream application](https://github.com/wizdom13/WizeStream)
-- [Plugin installation and API guide](https://github.com/wizdom13/WizeStream/blob/pipe/docs/plugins.md)
-- [WizeStream Plugins catalog](https://github.com/wizdom13/WizeStream-Plugins)
+[WizeStream](https://github.com/wizdom13/WizeStream) ·
+[Plugin API and installation guide](https://github.com/wizdom13/WizeStream/blob/pipe/docs/plugins.md) ·
+[Report a plugin issue](https://github.com/wizdom13/XVideos-WizeStream-Plugin/issues)
 
-## Requirements
+## Supported features
 
-- JDK 21.
-- Gradle **9.5.1**, available through the WizeStream application's Gradle wrapper.
-- Android SDK platform **37.0** and Build Tools **36.1.0**, as declared in
-  [gradle.properties](gradle.properties).
-- A `wizestream-plugin-api.jar` exported from a compatible WizeStream checkout.
-- A WizeStream build that includes native plugin support, on Android **7/API 24 or newer**,
-  for installation and testing.
+| Feature | Behavior |
+| --- | --- |
+| Video links | Recognize modern alphanumeric watch links, older numeric links, and embed links. Preserve valid provider-published watch paths and stable video identities. |
+| Search | Search public videos with encoded queries, metadata cards, and validated pagination. |
+| Discovery | Browse the public **Videos** listing. |
+| Channel navigation | Open supported uploader/profile links from video details and cards, then browse the channel's public **Videos** tab with pagination. |
+| Playback | Expose advertised progressive MP4 files and HLS manifests through the host player. |
+| Downloads | Return real MP4 sources to WizeStream's normal download dialog. For HLS-only videos, WizeStream 1.54.0 can offer its supported completed-HLS-to-MP4 download path. |
+| Metadata | Extract available titles, thumbnails, duration, uploader details, counters, and structured upload dates. Missing metadata stays unknown. |
+| Related items | Read supported video cards already embedded in the watch page. A page without such cards may have an empty Related items tab. |
+| Service icon | Load the plugin's dedicated, theme-tinted **XV** icon from the signed package. |
+| Saved items | Retain the host-assigned service ID so history, local playlists, and channel subscriptions keep their identity across plugin updates. |
 
-This standalone repository does **not** include a Gradle wrapper. The commands below use the
-wrapper from a sibling WizeStream checkout. Building the host SDK also requires the components
-listed in WizeStream's [build guide](https://github.com/wizdom13/WizeStream/blob/pipe/BUILDING.md).
+Search and channel continuations stay within the original query or channel and must advance.
+Recognized advertisements, duplicate videos, and invalid links are excluded. Uploader navigation
+uses published channel links; an uploader name alone does not create a guessed profile URL.
 
-Set `ANDROID_HOME` to your Android SDK, or create an untracked `local.properties` in this
-project containing `sdk.dir=/absolute/path/to/android-sdk`. Use forward slashes in a Windows
-properties-file path, for example `sdk.dir=C:/Android/Sdk`. The host checkout needs its own SDK
-configuration if you do not use the environment variable.
+Playback sources retain their signed URL query parameters and carry the necessary Referer and
+Origin headers. Media sources are marked non-cacheable; extracted information uses a five-minute
+cache lifetime. Progressive and adaptive sources remain distinct: a playlist URL is never
+presented as a direct MP4 file.
 
-## Build the sample
+The host determines which sources can be downloaded. Its HLS download path accepts supported,
+completed, unencrypted AVC/AAC content; live, unfinished, encrypted/DRM, discontinuous, or gapped
+playlists are not supported. A video must actually advertise a usable source. The plugin does not
+invent download URLs or expose private download endpoints.
 
-Keep these repositories in the same parent directory:
+### Scope and access limitations
 
-- `WizeStream` — the application and SDK exporter, checked out on `pipe`.
-- `WizeStream-Plugin-Template` — this standalone project.
+Remote playlists, comments, search suggestions, account login, private/premium libraries, and live
+broadcasts are outside this version. The plugin reads structured HTML/JSON and literal player
+configuration; it does not execute website JavaScript or bypass login, age verification, geographic
+restrictions, DRM, or browser challenges. These responses are reported as extraction errors.
 
-Clone either repository if it is not already present:
+Every extraction request uses the host downloader and has a **30-second overall deadline**.
+Interrupted or expired requests are cancelled. There are no hidden retries or alternate-network
+fallbacks. This deadline applies to extraction requests, not media playback.
 
-```sh
-git clone --branch pipe https://github.com/wizdom13/WizeStream.git
-git clone https://github.com/wizdom13/WizeStream-Plugin-Template.git
+The provider can change its markup or deny requests from particular networks. Automated parser
+and Android package tests use neutral offline fixtures; they do not guarantee live-site access
+from every region or device.
+
+## Install
+
+Installation needs a **signed `.ppp` package and its matching `index.json`**. Source files and the
+GitHub repository page alone are not installable packages.
+
+For publicly accessible releases, the stable catalog URL is:
+
+```text
+https://github.com/wizdom13/XVideos-WizeStream-Plugin/releases/download/repo/index.json
 ```
 
-### Windows PowerShell
+1. In WizeStream, open **Settings → Plugins** and enable plugins.
+2. Use **Install from project or URL** with the public project/catalog URL, or add the catalog
+   as a repository to receive plugin updates.
+3. Check the publisher, install **XVideos**, and restart WizeStream when prompted.
+4. Select **XVideos** from the service selector. Search, video controls, uploader links, and
+   Download use the host's normal interface.
 
-From that parent directory:
+**Private repositories:** WizeStream cannot authenticate to private GitHub project or release
+URLs. While this repository is private, download the signed `.ppp` and its matching `index.json`
+using an authorized GitHub session, then use **Install from file** and provide both files. Public
+project/URL installation requires publicly accessible signed assets; adding a workflow does not
+change repository visibility or publish a release by itself.
 
-```powershell
-Set-Location .\WizeStream
-.\gradlew.bat :app:pluginSdkJar
-$pluginSdkJar = (Resolve-Path .\app\build\outputs\plugin-sdk\wizestream-plugin-api.jar).Path
-.\gradlew.bat -p ..\WizeStream-Plugin-Template "-PpluginSdkJar=$pluginSdkJar" generateSigningKey repositoryIndex
-```
+Keep the package and catalog from the same release together. An older saved catalog does not
+match a newer package. WizeStream pins the publisher's signing key on first installation; updates
+must retain that key and the plugin ID and increase `versionCode`.
+
+Ordinary CI artifacts use temporary test keys and are **test-only**. Distribute releases signed
+with the permanent publisher key. Inclusion in the shared WizeStream Plugins catalog is a
+separate catalog change.
+
+## Build and test
+
+The plugin keeps host-provided classes out of its package. Build against the pinned WizeStream
+SDK rather than bundling another copy of the extractor, Kotlin runtime, or parser libraries.
+
+### Toolchain
+
+- JDK **21**; CI uses Temurin **21.0.12+8**.
+- Gradle **9.5.1**, through the WizeStream checkout's wrapper.
+- Android SDK platform **37.0** and Build Tools **36.1.0**.
+- Kotlin **2.3.21**, standalone D8 **8.13.19**, and the host's NIO desugaring configuration.
+- Pinned host revision: [`375ceaeaf39c1edd4fb2e49410a692555619bf41`](https://github.com/wizdom13/WizeStream/commit/375ceaeaf39c1edd4fb2e49410a692555619bf41), WizeStream **1.54.0**.
+
+The DEX compiler's minimum API is **23**, matching the host ABI. The package's device minimum
+remains **24**; these are separate settings.
+
+Set `ANDROID_HOME` to your Android SDK. Alternatively, create an untracked `local.properties`
+containing `sdk.dir=/absolute/path/to/android-sdk` in each checkout.
 
 ### Linux or macOS
 
-From that parent directory:
+Use sibling checkouts named `WizeStream` and `XVideos-WizeStream-Plugin`. Access to a private
+plugin repository requires your own GitHub credentials.
 
 ```sh
+git clone --branch pipe https://github.com/wizdom13/WizeStream.git
+git clone https://github.com/wizdom13/XVideos-WizeStream-Plugin.git
+git -C WizeStream checkout 375ceaeaf39c1edd4fb2e49410a692555619bf41
 cd WizeStream
-./gradlew :app:pluginSdkJar
+./gradlew :app:pluginSdkJar -DskipFormatKtlint --max-workers=2 \
+  '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
 plugin_sdk_jar="$PWD/app/build/outputs/plugin-sdk/wizestream-plugin-api.jar"
-./gradlew -p ../WizeStream-Plugin-Template "-PpluginSdkJar=$plugin_sdk_jar" generateSigningKey repositoryIndex
+./gradlew -p ../XVideos-WizeStream-Plugin \
+  "-PpluginSdkJar=$plugin_sdk_jar" test pluginPackage
 ```
 
-The exported SDK is `WizeStream/app/build/outputs/plugin-sdk/wizestream-plugin-api.jar`.
-The sample outputs are under **this template's** directory:
+Use existing checkouts if already available. The package is created at
+`XVideos-WizeStream-Plugin/build/repo/xvideos-wizestream-1.ppp`.
 
-- `build/repo/wizestream-example-1.ppp`
-- `build/repo/index.json`
+### Windows PowerShell
 
-The package filename uses `rootProject.name` from [settings.gradle.kts](settings.gradle.kts)
-and the manifest's `versionCode`.
+After checking out the same repositories and pinned host revision:
 
-If you already have the SDK JAR and Gradle 9.5.1 installed, you can instead build directly
-from this project's root:
+```powershell
+Set-Location .\WizeStream
+.\gradlew.bat :app:pluginSdkJar -DskipFormatKtlint --max-workers=2 `
+  '-Dorg.gradle.jvmargs=-Xmx4096M --add-opens jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED'
+if ($LASTEXITCODE -ne 0) { throw "Plugin SDK export failed" }
+$pluginSdkJar = (Resolve-Path .\app\build\outputs\plugin-sdk\wizestream-plugin-api.jar).Path
+.\gradlew.bat -p ..\XVideos-WizeStream-Plugin "-PpluginSdkJar=$pluginSdkJar" test pluginPackage
+if ($LASTEXITCODE -ne 0) { throw "Plugin build failed" }
+```
+
+The [CI workflow](.github/workflows/ci.yml) runs fixture-based JVM extraction tests, builds the
+DEX package, verifies signing with a disposable key, and exercises the packaged DEX against
+WizeStream's **minified host on Android API 24 and 35**. The Android tests use the host's actual
+plugin loader and shared search, stream, channel, and discovery APIs. No plugin source is compiled
+into the host APK, and no live provider network request is made by these tests.
+
+## Sign and publish a release
+
+The [release workflow](.github/workflows/release.yml) publishes a rolling **`repo`** release only
+after the exact current `main` commit passes plugin CI. It also supports manual dispatch from
+`main`, with the same successful-CI requirement. Pull requests validate the workflow without
+publishing a release or using the permanent signing key.
+
+### 1. Create the persistent publisher key
+
+Use **JDK 21** and sibling checkouts named `WizeStream` and `XVideos-WizeStream-Plugin`. Key
+generation uses the host's Gradle wrapper; it does not require the exported plugin SDK or Android
+SDK. First-time Gradle and dependency downloads still need network access.
+
+Run these commands from the **XVideos-WizeStream-Plugin checkout**. They create an Ed25519 key
+pair outside the repository. If this plugin already has a publisher key pair, reuse those files
+and adjust the paths. `generateSigningKey` reuses an existing complete pair and refuses to replace
+an incomplete pair.
+
+#### Linux or macOS
 
 ```sh
-gradle "-PpluginSdkJar=/absolute/path/wizestream-plugin-api.jar" generateSigningKey repositoryIndex
+xvideos_key_dir="$HOME/WizeStream-signing/XVideos"
+
+../WizeStream/gradlew -p . \
+  "-PpluginSigningKey=$xvideos_key_dir/signing-key.pk8" \
+  "-PpluginPublicKey=$xvideos_key_dir/public-key.der" \
+  generateSigningKey
 ```
 
-Always supply `pluginSdkJar` for a standalone checkout. The build's default relative SDK path
-is intended for the template embedded inside the WizeStream application repository.
+After key generation succeeds, encode the private PKCS#8 DER file as Base64:
 
-## Keep the signing identity
-
-`generateSigningKey` creates `signing-key.pk8` and `public-key.der` in this project on the first
-run. It reuses an existing complete pair and refuses to replace an incomplete pair. Both files
-are excluded by [.gitignore](.gitignore); back them up before publishing.
-
-The private key is PKCS#8 DER and the public file is X.509 DER. To keep them elsewhere, supply
-both `-PpluginSigningKey=/private/path/key.pk8` and
-`-PpluginPublicKey=/private/path/public.der` to the build commands.
-
-For each update, retain the plugin ID and key pair, increase `versionCode`, update
-`versionName`, and rerun the same packaging command with **`repositoryIndex` only**.
-`repositoryIndex` builds the package, signs its raw 32-byte SHA-256 digest using Ed25519,
-verifies that signature, and writes the digest, signature and raw public key into the index.
-
-WizeStream pins the publisher key on first installation. Updates must keep that key and use a
-higher version code. Uninstalling preserves the publisher pin; generating a new pair is not a
-supported way to update an existing plugin.
-
-## Implement your service
-
-1. Choose a permanent, unique `pluginId` and a service name WizeStream does not already provide.
-2. Rename the package/classes in [ExamplePlugin.kt](src/main/kotlin/org/example/wizestream/demo/ExamplePlugin.kt)
-   and [ExampleService.kt](src/main/kotlin/org/example/wizestream/demo/ExampleService.kt).
-3. Update `entryClass`, `name`, author and description in
-   [plugin.json](src/main/resources/plugin.json). Update `rootProject.name` for your package filename.
-4. Implement the marked URL handlers and extractors. Use the host downloader and extractor
-   result types, and advertise only the capabilities your service implements.
-5. Set the actual host/device requirements, then test the resulting package against compatible
-   WizeStream builds before publishing it.
-
-The public entry class must have a no-argument constructor and implement `WizeStreamPlugin`.
-Its `createService(serviceId, context)` receives a `WizeStreamPluginContext`.
-Pass `serviceId` unchanged to the `StreamingService` constructor and make the service name match
-the manifest. The host derives the stable service identity from `pluginId`, so changing the ID
-would separate the plugin from its existing subscriptions, history and playlists.
-
-`WizeStreamPluginContext` exposes the plugin identity, host version, a captured profile UUID
-string, and `getPreferences()`. Use those preferences for settings and optional credentials.
-They belong to the profile that created the service. Installation, updates and profile changes
-with loaded plugins require an app restart. Plugins run inside the app process; these APIs
-provide profile-aware behavior, not a sandbox for untrusted code.
-
-## Give the service its own icon
-
-Replace `src/main/resources/icon.png` with your service's **square, single-color PNG
-on a transparent background**. The sample is 256 × 256; the host accepts at most
-512 × 512 pixels and 256 KiB. Do not add an opaque background: the service selector
-tints the image for the active theme. The editable sample is
-[`artwork/service-icon.svg`](artwork/service-icon.svg); rendering instructions are in
-[artwork/README.md](artwork/README.md).
-
-Keep `"icon": "icon.png"` in `plugin.json`, or update it to the exact package-relative
-path under `src/main/resources`. `pluginPackage` checks the final archive for the
-declared image, validates its encoded size and dimensions, and decodes it before the
-package can be signed. No new host API or remote icon URL is required. A missing icon
-uses WizeStream's generic plugin symbol.
-
-After installation or update, restart WizeStream to load the new icon. Preserve the
-plugin ID and signing key, and increase `versionCode` when changing artwork in an
-already published plugin.
-
-## Native manifest
-
-The sample's core configuration is:
-
-```json
-{
-  "pluginId": "org.example.wizestream.demo",
-  "name": "WizeStream Example",
-  "versionCode": 1,
-  "versionName": "1.0.0",
-  "host": "wizestream",
-  "apiVersion": "2.0",
-  "icon": "icon.png",
-  "minHostVersionCode": 1052000,
-  "minAndroidSdk": 24,
-  "requiredCapabilities": ["profile-preferences"],
-  "author": "Your name",
-  "entryClass": "org.example.wizestream.demo.ExamplePlugin"
-}
+```sh
+base64 < "$xvideos_key_dir/signing-key.pk8" | tr -d '\r\n'
 ```
 
-| Field | Native WizeStream behavior |
-| --- | --- |
-| `pluginId` | Stable reverse-domain ID, at most 128 characters. The parser accepts `^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$`. |
-| `name` | Must match the returned `StreamingService` name. |
-| `versionCode` | Positive integer for this template; increase it for every published update. |
-| `versionName` | Human-readable release version. |
-| `host` | Explicitly `"wizestream"`. Omitting it selects the separate PipePipe-compatible contract. |
-| `apiVersion` | `"2.0"` for this template. Its entry interface is `WizeStreamPlugin`. |
-| `minHostVersionCode` | Minimum WizeStream version code containing the API your plugin requires. |
-| `minAndroidSdk` | Device requirement, at least 24 for external plugins. Raise it if your service needs newer Android APIs. |
-| `requiredCapabilities` | Host features required before loading. Native API 2.0 currently exposes `profile-preferences`; unknown required capabilities are rejected. |
-| `author` | Required publisher name. |
-| `entryClass` | Fully qualified public class implementing `WizeStreamPlugin`, with a no-argument constructor. |
-| `description` | Optional service description. |
-| `issueUrl` | Optional HTTPS issue-tracker URL, at most 512 characters. |
-| `icon` | Optional package-relative image path without `..`. Use a square PNG with a transparent background, at most 512 pixels per edge and 256 KiB. |
-| `settings` | Optional `string` or `boolean` preferences with a key, title, optional summary and default value. |
-| `login` | Optional cookie metadata containing an HTTPS `url`, required cookie name and preference `key` (default `login_cookies`). See below for the host UI. |
-| `theme` | Optional color metadata is parsed for format compatibility; WizeStream retains its own application theme. |
+Copy the resulting Base64 value. Encode the private file's binary bytes directly; the secret must
+contain this value, rather than a file path, public key, or PEM header/footer text.
 
-The sample's `minHostVersionCode: 1052000` requires WizeStream **1.52.0 or newer**, the first
-published release with native plugin support. Raise this minimum if your service uses host APIs
-added in a later release.
+#### Windows PowerShell
 
-### Settings and optional login cookies
+```powershell
+$xvideosKeyDir = Join-Path $env:USERPROFILE "WizeStream-signing\XVideos"
+$xvideosPrivateKey = Join-Path $xvideosKeyDir "signing-key.pk8"
+$xvideosPublicKey = Join-Path $xvideosKeyDir "public-key.der"
 
-Manifest settings are rendered by the host and stored through `context.getPreferences()`;
-`addChangeListener` is available for changes. For cookie authentication, WizeStream exposes
-**Login cookies** and **Clear login cookies**. Users supply a cookie header manually; the
-settings screen shows the required login URL/cookie name and hides the saved value in its summary.
-Changes require a restart because a service may cache its configuration.
+..\WizeStream\gradlew.bat -p . `
+  "-PpluginSigningKey=$xvideosPrivateKey" `
+  "-PpluginPublicKey=$xvideosPublicKey" `
+  generateSigningKey
+if ($LASTEXITCODE -ne 0) { throw "Signing key creation failed" }
 
-This host does not open an automatic plugin login WebView or share its WebView cookie store.
-Do not implement login-dependent behavior based on those assumptions. Cookie settings remain
-separate per profile, and deleting a profile clears its plugin preferences.
-
-## Compiler and dependency compatibility
-
-Keep `pluginMinSdk=23` and the pinned `desugar_jdk_libs_configuration_nio` profile in
-[build.gradle.kts](build.gradle.kts). They match the host's compiled SDK signatures and date/time
-APIs. This compiler profile is separate from the manifest's Android 7/API 24 installation minimum.
-If your plugin needs a newer device API, raise `minAndroidSdk` in its manifest.
-
-The SDK, Kotlin standard library, nanojson, jsoup and commons-lang3 are `compileOnly` because
-the host supplies them. Do not bundle replacement copies of these classes or depend on internal
-WizeStream activities, database classes or player implementations. Additional packaged libraries
-need deliberate dependency/namespace handling and their applicable license notices.
-
-The `.ppp` is a ZIP containing the root `plugin.json`, JVM classes/resources and Android DEX.
-The packaging task rejects host-class namespaces. Test on your minimum supported Android
-version and a minified release host; a debug host alone may hide binary-compatibility problems.
-
-## Publish to a repository
-
-1. Replace all sample metadata and unfinished extraction methods.
-2. Generate and test the exact `.ppp` you will distribute.
-3. Upload `build/repo/index.json` and the generated `.ppp` together to an HTTPS location,
-   such as assets in the same GitHub release.
-4. Give users the direct JSON URL. A GitHub `/blob/` page is HTML, not a repository index.
-5. To request inclusion in [WizeStream Plugins](https://github.com/wizdom13/WizeStream-Plugins),
-   submit the generated plugin entry and link its source code. Follow that catalog's contribution rules.
-
-The generated index contains a **relative** `package` filename. It works when the index and
-package share the same URL directory. When copying an entry into a different catalog, replace
-that field with the package's absolute HTTPS download URL while retaining the generated digest,
-signature, public key and compatibility fields. Do not edit the signed package after generating
-the index; rebuild and sign again if any package bytes change.
-
-The WizeStream Plugins catalog's direct JSON URL is:
-
-```text
-https://raw.githubusercontent.com/wizdom13/WizeStream-Plugins/main/index.json
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($xvideosPrivateKey)) | Set-Clipboard
 ```
 
-Its catalog can include native API 2.0 plugins and compatible PipePipe plugins. This template
-builds the native contract; do not change only `host` or `apiVersion` to claim compatibility with
-a different host. Check the [host guide](https://github.com/wizdom13/WizeStream/blob/pipe/docs/plugins.md)
-for supported contracts and installation behavior.
+The final command copies the exact secret value to the clipboard without printing it.
 
-## License and attribution
+### 2. Add the GitHub repository secret
 
-This template carries **GPL-3.0-or-later** source notices. Preserve [LICENSE](LICENSE) and the
-source attribution when adapting it. The packaging format and service skeleton derive from the
-[PipePipe Plugin Template](https://github.com/InfinityLoop1308/PipePipePluginTemplate/tree/91950887dfd173263ecacfc466437a33777d242d);
-the native SDK contract and signing tasks are WizeStream additions.
+Open this repository's **Settings → Secrets and variables → Actions → Secrets → New repository
+secret**. Name it **`SIGNING_KEY`**, paste the Base64 value from step 1, and click **Add secret**.
+The workflow reads it as `${{ secrets.SIGNING_KEY }}`.
+
+If GitHub CLI is already authenticated, this Linux/macOS alternative sends the value directly to
+the repository secret without printing it:
+
+```sh
+base64 < "$xvideos_key_dir/signing-key.pk8" |
+  tr -d '\r\n' |
+  gh secret set SIGNING_KEY --app actions --repo wizdom13/XVideos-WizeStream-Plugin
+```
+
+Back up **both** key files securely and retain this pair for every release. Keep the private key
+and its Base64 value out of commits, issues, and chat messages. CI's disposable test keys are
+separate from the permanent publisher identity.
+
+The workflow derives the matching public key, signs the package, verifies its signature, and
+removes temporary key files afterward. GitHub supplies its publication token automatically;
+`SIGNING_KEY` is the only repository secret required by the release workflow.
+
+### 3. Publish and update
+
+Merge the workflow into `main` and configure the secret. Successful **XVideos plugin CI** for a
+push to the current `main` commit starts publication automatically. The workflow creates or
+updates the rolling **`repo`** release with `xvideos-wizestream-1.ppp` and its matching `index.json`.
+The package filename follows the manifest's `versionCode` for later releases.
+
+To publish after adding the secret or recover from a failed publication, open **Actions → Release
+XVideos plugin → Run workflow** and select **main**. Manual publication also requires successful
+CI for the current `main` commit.
+
+For a changed plugin, increase `versionCode` and update `versionName` in
+`src/main/resources/plugin.json`, update this README, and retain the same `SIGNING_KEY`. The
+workflow checks publisher identity and increasing versions, refuses to replace a versioned
+package with different bytes, uploads the package before its catalog, and retains older packages
+for cached catalogs. A failed index upload attempts to restore the previous signed index. A
+superseded build cannot replace the current `main` release.
+
+Public URL installation requires publicly accessible release assets. For a private repository,
+use the signed package and matching catalog files as described in [Install](#install).
+
+### Local signing and publishing
+
+From the **WizeStream checkout**, after exporting the pinned SDK, build a signed catalog with the
+same permanent key pair created in step 1.
+
+#### Linux or macOS
+
+```sh
+plugin_sdk_jar="$PWD/app/build/outputs/plugin-sdk/wizestream-plugin-api.jar"
+xvideos_key_dir="$HOME/WizeStream-signing/XVideos"
+
+./gradlew -p ../XVideos-WizeStream-Plugin \
+  "-PpluginSdkJar=$plugin_sdk_jar" \
+  "-PpluginSigningKey=$xvideos_key_dir/signing-key.pk8" \
+  "-PpluginPublicKey=$xvideos_key_dir/public-key.der" \
+  repositoryIndex
+```
+
+#### Windows PowerShell
+
+```powershell
+$pluginSdkJar = (Resolve-Path .\app\build\outputs\plugin-sdk\wizestream-plugin-api.jar).Path
+$xvideosKeyDir = Join-Path $env:USERPROFILE "WizeStream-signing\XVideos"
+
+.\gradlew.bat -p ..\XVideos-WizeStream-Plugin `
+  "-PpluginSdkJar=$pluginSdkJar" `
+  "-PpluginSigningKey=$(Join-Path $xvideosKeyDir 'signing-key.pk8')" `
+  "-PpluginPublicKey=$(Join-Path $xvideosKeyDir 'public-key.der')" `
+  repositoryIndex
+if ($LASTEXITCODE -ne 0) { throw "Signed catalog creation failed" }
+```
+
+The private key is PKCS#8 DER; the public key is X.509 DER. `repositoryIndex` builds the package,
+signs its SHA-256 digest with Ed25519, verifies the signature, and produces the matching
+`build/repo/index.json` with **`nsfw: true`**.
+
+Publish the generated index and matching `.ppp` in the same HTTPS directory, keeping their exact
+filenames and bytes. The index uses a relative package filename. Upload a new version's package
+before updating its index, and retain older packages for clients with cached catalogs. For
+subsequent releases, reuse the key pair, increase the manifest's `versionCode`, update
+`versionName`, and run `repositoryIndex` again. The GitHub release workflow above performs these
+publication checks automatically.
+
+## Icon and development references
+
+The signed package includes `icon.png`, declared by the manifest. WizeStream uses it as the
+service icon after installation and restart. The [editable XV vector and rendering instructions](artwork/README.md)
+are included; the transparent, single-color image follows the host's light/dark theme tint.
+
+The implementation follows the native contract and packaging approach used by the
+[PornHub WizeStream plugin](https://github.com/wizdom13/PornHub-WizeStream-Plugin). Public player
+and channel field formats were checked against existing provider extractors; tests use synthetic,
+non-explicit fixtures. Provider names identify the supported service and do not imply affiliation.
+
+Licensed under **GPL-3.0-or-later**; see [LICENSE](LICENSE).

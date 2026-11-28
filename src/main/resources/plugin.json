@@ -1,24 +1,16 @@
 {
-  "pluginId": "org.example.wizestream.demo",
-  "name": "WizeStream Example",
+  "pluginId": "org.wizestream.plugin.xvideos",
+  "name": "XVideos",
   "versionCode": 1,
   "versionName": "1.0.0",
   "host": "wizestream",
   "apiVersion": "2.0",
   "icon": "icon.png",
-  "minHostVersionCode": 1052000,
+  "minHostVersionCode": 1054000,
   "minAndroidSdk": 24,
-  "requiredCapabilities": ["profile-preferences"],
-  "author": "Your name",
-  "entryClass": "org.example.wizestream.demo.ExamplePlugin",
-  "description": "Developer skeleton; replace its TODO extractors before publishing.",
-  "settings": [
-    {
-      "key": "base_url",
-      "type": "string",
-      "title": "Base URL",
-      "summary": "The endpoint used by this service",
-      "default": "https://example.invalid/wizestream-demo"
-    }
-  ]
+  "requiredCapabilities": [],
+  "author": "WizeStream",
+  "entryClass": "org.wizestream.plugin.xvideos.XVideosPlugin",
+  "description": "Native WizeStream service for public XVideos videos. Adults only.",
+  "issueUrl": "https://github.com/wizdom13/XVideos-WizeStream-Plugin/issues"
 }
