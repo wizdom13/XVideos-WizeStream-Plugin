@@ -54,8 +54,16 @@ class XVideosUrlsTest {
 
     @Test fun `search uses encoded keywords and zero based page numbers`() {
         assertEquals("https://www.xvideos.com/?k=neutral+%26+fixture&p=0", XVideosUrls.searchUrl("neutral & fixture"))
-        assertEquals("https://www.xvideos.com/new/0", XVideosUrls.listingUrl())
         assertThrows(IllegalArgumentException::class.java) { XVideosUrls.searchUrl("fixture", -1) }
+    }
+
+    @Test fun `discovery starts at the homepage and keeps positive page paths`() {
+        assertEquals("https://www.xvideos.com/", XVideosUrls.listingUrl())
+        assertEquals("https://www.xvideos.com/", XVideosUrls.listingUrl(0))
+        assertEquals("https://www.xvideos.com/new/1", XVideosUrls.listingUrl(1))
+        assertEquals("https://www.xvideos.com/new/100000", XVideosUrls.listingUrl(100000))
+        assertThrows(IllegalArgumentException::class.java) { XVideosUrls.listingUrl(-1) }
+        assertThrows(IllegalArgumentException::class.java) { XVideosUrls.listingUrl(100001) }
     }
 
     @Test fun `network boundaries allow only HTTPS provider requests and safe media addresses`() {

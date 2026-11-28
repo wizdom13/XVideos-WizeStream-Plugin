@@ -77,8 +77,8 @@ class XVideosCatalogTest {
         assertFalse(result.hasNextPage())
     }
 
-    @Test fun `new listing uses path based zero indexed continuation`() {
-        val url = XVideosUrls.listingUrl()
+    @Test fun `homepage listing continues at the next path based page`() {
+        val url = "https://www.xvideos.com/"
         val result = XVideosCatalog.parse(Jsoup.parse(listing(card("abc123"), "/new/1"), url), url, 43124)
         assertEquals(XVideosUrls.listingUrl(1), result.nextPage.url)
         assertThrows(ParsingException::class.java) { XVideosCatalog.validateContinuation("https://www.xvideos.com/best/1", url) }

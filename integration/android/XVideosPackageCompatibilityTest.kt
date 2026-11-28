@@ -236,7 +236,21 @@ class XVideosPackageCompatibilityTest {
         assertTrue(discovery.errors.toString(), discovery.errors.isEmpty())
         assertEquals("Fixture public video", discovery.relatedItems.single().name)
         assertEquals(SERVICE_ID, discovery.relatedItems.single().serviceId)
-        assertTrue(offline.requests.contains("$BASE_URL/new/0"))
+        assertEquals("$BASE_URL/", discovery.url)
+        assertEquals("$BASE_URL/new/1", requireNotNull(discovery.nextPage).url)
+        val more = KioskInfo.getMoreItems(service, discovery.url, requireNotNull(discovery.nextPage))
+        assertTrue(more.errors.toString(), more.errors.isEmpty())
+        assertEquals("Fixture second video", more.items.single().name)
+        assertEquals(SERVICE_ID, more.items.single().serviceId)
+        assertNull(more.nextPage)
+
+        val restored = KioskInfo.getInfo(service, "$BASE_URL/new/0")
+        assertTrue(restored.errors.toString(), restored.errors.isEmpty())
+        assertEquals("$BASE_URL/", restored.url)
+        assertEquals("Fixture public video", restored.relatedItems.single().name)
+        assertTrue(offline.requests.contains("$BASE_URL/"))
+        assertTrue(offline.requests.contains("$BASE_URL/new/1"))
+        assertFalse(offline.requests.contains("$BASE_URL/new/0"))
     }
 
     @Test
@@ -269,15 +283,19 @@ class XVideosPackageCompatibilityTest {
             assertEquals(listOf(BASE_URL), request.headers()["Origin"])
             val fixture = when (uri.path) {
                 "/" -> {
-                    val query = uri.rawQuery.orEmpty().split('&').associate {
-                        URLDecoder.decode(it.substringBefore('='), "UTF-8") to
-                            URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
+                    if (!uri.rawQuery.isNullOrEmpty()) {
+                        val query = uri.rawQuery.split('&').associate {
+                            URLDecoder.decode(it.substringBefore('='), "UTF-8") to
+                                URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
+                        }
+                        assertEquals(mapOf("k" to "fixture video", "p" to "0"), query)
                     }
-                    assertEquals(mapOf("k" to "fixture video", "p" to "0"), query)
                     "listing.html"
                 }
 
-                "/new/0" -> "listing.html"
+                "/new/0" -> return Response(404, "Not Found", emptyMap(), "", byteArrayOf(), request.url())
+
+                "/new/1" -> "kiosk-page-1.html"
 
                 "/video.fixtureid/_" -> "watch.html"
 
@@ -290,12 +308,15 @@ class XVideosPackageCompatibilityTest {
                 else -> throw AssertionError("Unexpected extractor request in offline DEX test: ${request.url()}")
             }
             val original = assets.open("xvideos-fixtures/$fixture").bufferedReader().use { it.readText() }
-            val body = if (hlsOnly && fixture == "watch.html") {
-                original.lineSequence().filterNot {
+            val body = when {
+                hlsOnly && fixture == "watch.html" -> original.lineSequence().filterNot {
                     it.contains("html5player.setVideoUrlLow(") || it.contains("html5player.setVideoUrlHigh(")
                 }.joinToString("\n")
-            } else {
-                original
+
+                uri.path == "/" && uri.rawQuery.isNullOrEmpty() ->
+                    original.replace("</body>", "<nav class=\"pagination\"><a rel=\"next\" href=\"/new/1\">Next</a></nav></body>")
+
+                else -> original
             }
             return Response(200, "OK", emptyMap(), body, body.toByteArray(Charsets.UTF_8), request.url())
         }

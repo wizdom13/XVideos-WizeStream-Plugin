@@ -4,7 +4,7 @@ A Kotlin service plugin implementing **native WizeStream plugin API 2.0**. It ad
 **XVideos** to WizeStream's service selector and uses the host's networking, player,
 search, subscriptions, history, local playlists, and download interface.
 
-- **Plugin:** `org.wizestream.plugin.xvideos`, version **1.0.0** (`versionCode: 1`).
+- **Plugin:** `org.wizestream.plugin.xvideos`, version **1.0.1** (`versionCode: 2`).
 - **Host:** WizeStream **1.54.0 or newer** (`versionCode: 1054000`). This baseline includes
   the native-plugin release compatibility fix and completed-HLS download support.
 - **Android:** **7/API 24 or newer**.
@@ -23,7 +23,7 @@ search, subscriptions, history, local playlists, and download interface.
 | --- | --- |
 | Video links | Recognize modern alphanumeric watch links, older numeric links, and embed links. Preserve valid provider-published watch paths and stable video identities. |
 | Search | Search public videos with encoded queries, metadata cards, and validated pagination. |
-| Discovery | Browse the public **Videos** listing. |
+| Discovery | Browse the public **Videos** listing from the homepage, then follow its numbered continuation pages. |
 | Channel navigation | Open supported uploader/profile links from video details and cards, then browse the channel's public **Videos** tab with pagination. |
 | Playback | Expose advertised progressive MP4 files and HLS manifests through the host player. |
 | Downloads | Return real MP4 sources to WizeStream's normal download dialog. For HLS-only videos, WizeStream 1.54.0 can offer its supported completed-HLS-to-MP4 download path. |
@@ -35,6 +35,10 @@ search, subscriptions, history, local playlists, and download interface.
 Search and channel continuations stay within the original query or channel and must advance.
 Recognized advertisements, duplicate videos, and invalid links are excluded. Uploader navigation
 uses published channel links; an uploader name alone does not create a guessed profile URL.
+
+Version **1.0.1** corrects the initial discovery URL used by 1.0.0. Saved `/new/0` kiosk links
+open the homepage, and later pages continue through the site's `/new/1`, `/new/2`, and subsequent
+links.
 
 Playback sources retain their signed URL query parameters and carry the necessary Referer and
 Origin headers. Media sources are marked non-cacheable; extracted information uses a five-minute
@@ -130,7 +134,7 @@ plugin_sdk_jar="$PWD/app/build/outputs/plugin-sdk/wizestream-plugin-api.jar"
 ```
 
 Use existing checkouts if already available. The package is created at
-`XVideos-WizeStream-Plugin/build/repo/xvideos-wizestream-1.ppp`.
+`XVideos-WizeStream-Plugin/build/repo/xvideos-wizestream-2.ppp`.
 
 ### Windows PowerShell
 
@@ -235,7 +239,7 @@ removes temporary key files afterward. GitHub supplies its publication token aut
 
 Merge the workflow into `main` and configure the secret. Successful **XVideos plugin CI** for a
 push to the current `main` commit starts publication automatically. The workflow creates or
-updates the rolling **`repo`** release with `xvideos-wizestream-1.ppp` and its matching `index.json`.
+updates the rolling **`repo`** release with `xvideos-wizestream-2.ppp` and its matching `index.json`.
 The package filename follows the manifest's `versionCode` for later releases.
 
 To publish after adding the secret or recover from a failed publication, open **Actions → Release
