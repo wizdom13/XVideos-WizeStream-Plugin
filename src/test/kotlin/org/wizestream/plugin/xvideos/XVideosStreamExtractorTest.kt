@@ -240,6 +240,37 @@ class XVideosStreamExtractorTest {
     }
 
     @Test
+    fun scriptOnlyRelatedItemsReachTheHostWithoutAnotherRequest() {
+        network.script += """
+            var video_related=[
+              {"id":987654,"u":"/video.relatedid/published_slug","tf":"Related &amp; fixture","d":"2 min","n":"1.2k"},
+              {"u":"/video.fixtureid/_","t":"Current fixture"},
+              {"u":"/video.relatedid/duplicate_slug","t":"Duplicate fixture"}
+            ];window.wpn_categories=[];
+        """
+        val info = StreamInfo.getInfo(service, WATCH)
+        assertTrue("Host errors: " + info.errors, info.errors.isEmpty())
+        val related = info.relatedItems.single()
+        assertEquals(1201, related.serviceId)
+        assertEquals("Related & fixture", related.name)
+        assertEquals(XVideosUrls.BASE_URL + "/video.relatedid/published_slug", related.url)
+        assertTrue(service.streamLHFactory.acceptUrl(related.url))
+        assertEquals("relatedid", service.streamLHFactory.getId(related.url))
+        assertFalse(info.videoStreams.isEmpty())
+        assertEquals(listOf(WATCH), network.requests.map { it.url() })
+    }
+
+    @Test
+    fun malformedOptionalRecommendationsDoNotPreventPlayback() {
+        network.extra = "<script>var video_related=[{bad}];</script>"
+        val info = StreamInfo.getInfo(service, WATCH)
+        assertFalse(info.videoStreams.isEmpty())
+        assertTrue(info.relatedItems.isEmpty())
+        assertTrue(info.errors.any { it is ParsingException })
+        assertEquals(listOf(WATCH), network.requests.map { it.url() })
+    }
+
+    @Test
     fun timestampsAreBoundedAndAmbiguousValuesAreIgnored() {
         fun timestamp(suffix: String): Long = service.getStreamExtractor(WATCH + suffix).timeStamp
         assertEquals(62L, timestamp("?t=62"))

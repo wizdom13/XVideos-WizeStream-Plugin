@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 package org.wizestream.plugin.xvideos
 
+import com.grack.nanojson.JsonArray
 import com.grack.nanojson.JsonObject
 import com.grack.nanojson.JsonParser
 import java.time.Duration
@@ -9,6 +10,8 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.Locale
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import org.schabi.newpipe.extractor.exceptions.ParsingException
 
 /** Reads the site's literal player setters; no website JavaScript is evaluated. */
 internal object XVideosPlayerData {
@@ -56,6 +59,41 @@ internal object XVideosPlayerData {
                 val value = call[4].value
                 if (value == null) result.remove(method) else result[method] = value
             }
+        }
+        return result
+    }
+
+    /** Reads a named, literal JSON array declaration without evaluating page scripts. */
+    fun literalArray(script: Element, name: String): JsonArray? {
+        if (script.attr("type").trim().lowercase(Locale.ROOT) !in javascriptTypes ||
+            script.hasAttr("src")
+        ) return null
+        val lexer = LiteralLexer(script.data())
+        val window = ArrayDeque<Token>()
+        var result: JsonArray? = null
+        while (true) {
+            val token = lexer.next() ?: break
+            window.addLast(token)
+            while (window.size > 4) window.removeFirst()
+            if (window.size < 3) continue
+            val tokens = window.toList()
+            val declaration = tokens.takeLast(3)
+            if (declaration[0].kind != Kind.IDENTIFIER || declaration[0].value !in setOf("var", "let", "const") ||
+                tokens.getOrNull(tokens.size - 4)?.value == "." ||
+                declaration[1].kind != Kind.IDENTIFIER || declaration[1].value != name ||
+                declaration[2].kind != Kind.OTHER || declaration[2].value != "="
+            ) continue
+            val opening = lexer.next()
+            if (opening?.kind != Kind.OTHER || opening.value != "[") {
+                throw ParsingException("XVideos $name is not a literal array")
+            }
+            val value = lexer.readJsonArray()
+            val next = lexer.next()
+            if (next != null && (next.kind != Kind.OTHER || next.value != ";")) {
+                throw ParsingException("XVideos $name contains an unsupported expression")
+            }
+            result = value
+            window.clear()
         }
         return result
     }
@@ -216,6 +254,43 @@ internal object XVideosPlayerData {
             return null
         }
 
+        /** Called immediately after consuming '['; bound size and nesting before JSON parsing. */
+        fun readJsonArray(): JsonArray {
+            val start = position - 1
+            val brackets = ArrayDeque<Char>().apply { addLast('[') }
+            var quoted = false
+            while (position < source.length) {
+                if (position - start >= MAX_ARRAY_SIZE) throw ParsingException("XVideos related data exceeds the size limit")
+                val character = source[position++]
+                if (quoted) {
+                    if (character == '\\') {
+                        if (position < source.length) position++
+                    } else if (character == '"') quoted = false
+                    continue
+                }
+                when (character) {
+                    '"' -> quoted = true
+                    '[', '{' -> {
+                        if (brackets.size >= 32) throw ParsingException("XVideos related data exceeds the nesting limit")
+                        brackets.addLast(character)
+                    }
+                    ']', '}' -> {
+                        val expected = if (character == ']') '[' else '{'
+                        if (brackets.removeLast() != expected) throw ParsingException("Malformed XVideos related array")
+                        if (brackets.isEmpty()) {
+                            expressionExpected = false
+                            previousValue = "]"
+                            return try { JsonParser.array().from(source.substring(start, position)) }
+                            catch (cause: com.grack.nanojson.JsonParserException) {
+                                throw ParsingException("Malformed XVideos related array", cause)
+                            }
+                        }
+                    }
+                }
+            }
+            throw ParsingException("Incomplete XVideos related array")
+        }
+
         private fun readString(quote: Char): String? {
             position++
             val result = StringBuilder()
@@ -341,6 +416,7 @@ internal object XVideosPlayerData {
 
         companion object {
             private const val MAX_LITERAL_SIZE = 64 * 1024
+            private const val MAX_ARRAY_SIZE = 1024 * 1024
         }
     }
 }

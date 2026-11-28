@@ -10,10 +10,18 @@
   <h2 class="page-title">Fixture public video</h2>
   <ul><li class="main-uploader"><a href="/profiles/fixture-creator"><span class="name">Fixture creator</span><span class="user-subscribe"><span class="count">12k</span></span></a></li></ul>
   <script>
+    var video_related = [
+      {"id":73001,"u":"/video.fixtureid/_","t":"Current fixture video"},
+      {"id":73002,"u":"/video.relatedfixture/fixture_related_video","t":"Short fixture label","tf":"<b>Fixture related &amp; video</b>","i":"https://cdn1-pic.xvideos-cdn.com/related-THUMBNUM.jpg","d":"2 min","n":"1.2M","pn":"Fixture related creator","pu":"/profiles/related-creator"},
+      {"id":73003,"u":"https://fr.xvideos.com/video.relatedfixture/duplicate_label","t":"Duplicate fixture recommendation"},
+      {"id":73004,"u":"/video.secondrelated/fixture_second_video","t":"Fixture second &amp; recommendation","il":"https://cdn1-pic.xvideos-cdn.com/second-THUMBNUM.jpg","d":"01:05","n":"2.5k","p":"Fixture fallback creator","pu":"https://www.xvideos.com.example.org/profiles/wrong-creator"},
+      {"id":73005,"u":"/video.anonymousrelated/fixture_anonymous_video","t":"Fixture recommendation without a creator","i":"https://cdn1-pic.xvideos-cdn.com/anonymous.jpg","d":"30 sec","n":"42"}
+    ];
     html5player.setVideoTitle('Fixture public video');
     html5player.setThumbUrl('https://cdn1-pic.xvideos-cdn.com/fixture-cover.jpg');
     html5player.setVideoUrlLow('https://cdn1.xvideos-cdn.com/fixture-low.mp4?token=abc%2Bdef&expires=9999999999');
     html5player.setVideoUrlHigh('https://cdn1.xvideos-cdn.com/fixture-high.mp4?token=abc%2Bdef&expires=9999999999');
     html5player.setVideoHLS('https://cdn1.xvideos-cdn.com/fixture-master.m3u8?token=abc%2Bdef&expires=9999999999');
+    html5player.setRelated(video_related);
   </script>
 </body></html>
