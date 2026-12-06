@@ -38,6 +38,8 @@ import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.kiosk.KioskInfo
 import org.schabi.newpipe.extractor.linkhandler.ChannelTabs
+import org.schabi.newpipe.extractor.plugin.KioskBrowseRequest
+import org.schabi.newpipe.extractor.plugin.KioskFilterProvider
 import org.schabi.newpipe.extractor.plugin.PluginContext
 import org.schabi.newpipe.extractor.plugin.PluginException
 import org.schabi.newpipe.extractor.plugin.PluginLoader
@@ -125,7 +127,9 @@ class XVideosPackageCompatibilityTest {
     fun nativeApiAndServiceIconLoadFromTheSignedDexPackage() {
         assertEquals("wizestream", manifest.host)
         assertEquals("2.0", manifest.apiVersion)
-        assertEquals(1054000, manifest.minHostVersionCode)
+        assertEquals(1063000, manifest.minHostVersionCode)
+        assertEquals(listOf("kiosk-filters"), manifest.requiredCapabilities)
+        assertTrue(service is KioskFilterProvider)
         assertEquals(24, manifest.minAndroidSdk)
         assertEquals("icon.png", manifest.icon)
         assertEquals(SERVICE_ID, service.serviceId)
@@ -296,6 +300,37 @@ class XVideosPackageCompatibilityTest {
     }
 
     @Test
+    fun signedNativePackageExposesScopedFilterMetadataAndContinuation() {
+        offline.filteredNavigation = true
+        val provider = service as KioskFilterProvider
+        val empty = KioskBrowseRequest(
+            "Videos",
+            NewPipe.getPreferredLocalization(),
+            NewPipe.getPreferredContentCountry(),
+            emptyMap()
+        )
+        val group = provider.describeKiosk(empty).single()
+        val choice = group.options.single()
+        assertEquals("Fixture ranking", choice.label)
+        val request = KioskBrowseRequest(
+            empty.kioskId,
+            empty.localization,
+            empty.contentCountry,
+            mapOf(group.id to listOf(choice.id))
+        )
+        val extractor = provider.createFilteredKiosk(request)
+        assertEquals("Videos", extractor.id)
+        assertEquals(SERVICE_ID, extractor.serviceId)
+        extractor.fetchPage()
+        val initial = extractor.initialPage
+        assertEquals("Fixture public video", initial.items.single().name)
+        val next = requireNotNull(initial.nextPage)
+        assertEquals(BASE_URL + "/best/2026-11/1", next.url)
+        val more = provider.createFilteredKiosk(request).getPage(next)
+        assertEquals("Fixture second video", more.items.single().name)
+    }
+
+    @Test
     fun asynchronousTransportFailureReachesThePluginCallbackInTheMinifiedHost() {
         offline.nextFailure = IOException("Fixture transport failure")
         val failure = assertThrows(IOException::class.java) {
@@ -312,6 +347,7 @@ class XVideosPackageCompatibilityTest {
         var asyncRequests = 0
         var nextFailure: IOException? = null
         var hlsOnly = false
+        var filteredNavigation = false
 
         override fun execute(request: Request): Response {
             requests += request.url()
@@ -337,7 +373,8 @@ class XVideosPackageCompatibilityTest {
 
                 "/new/0" -> return Response(404, "Not Found", emptyMap(), "", byteArrayOf(), request.url())
 
-                "/new/1" -> "kiosk-page-1.html"
+                "/new/1", "/best/2026-11/1" -> "kiosk-page-1.html"
+                "/best/2026-11" -> "listing.html"
 
                 "/video.fixtureid/_" -> "watch.html"
 
@@ -355,8 +392,13 @@ class XVideosPackageCompatibilityTest {
                     it.contains("html5player.setVideoUrlLow(") || it.contains("html5player.setVideoUrlHigh(")
                 }.joinToString("\n")
 
-                uri.path == "/" && uri.rawQuery.isNullOrEmpty() ->
-                    original.replace("</body>", "<nav class=\"pagination\"><a rel=\"next\" href=\"/new/1\">Next</a></nav></body>")
+                uri.path == "/" && uri.rawQuery.isNullOrEmpty() -> {
+                    val navigation = if (filteredNavigation) "<nav><a href=\"/best/2026-11\">Fixture ranking</a></nav>" else ""
+                    original.replace("</body>", navigation + "<nav class=\"pagination\"><a rel=\"next\" href=\"/new/1\">Next</a></nav></body>")
+                }
+
+                uri.path == "/best/2026-11" ->
+                    original.replace("</body>", "<nav class=\"pagination\"><a rel=\"next\" href=\"/best/2026-11/1\">Next</a></nav></body>")
 
                 else -> original
             }
