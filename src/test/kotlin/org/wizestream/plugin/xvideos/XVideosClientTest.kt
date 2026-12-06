@@ -19,6 +19,14 @@ class XVideosClientTest {
     private val watch = XVideosUrls.streamUrl("fixture123")
     private val channel = XVideosUrls.channelVideosUrl("profiles/fixture-creator")
 
+    @Test fun `explicit kiosk language preference does not add credentials`() {
+        val network = Network { request -> response(request.url(), "<h1>Fixture</h1>") }
+        XVideosClient(network).getPage(watch, "fr-CA,fr;q=0.8")
+        val request = network.requests.single()
+        assertEquals(listOf("fr-CA,fr;q=0.8"), request.headers()["Accept-Language"])
+        assertFalse(request.headers().keys.any { it.equals("Cookie", true) || it.equals("Authorization", true) })
+    }
+
     @Test fun `HTML and JSON requests use host networking without credentials`() {
         val network = Network { request -> response(request.url(), if (request.url() == channel) "{\"result\":true,\"videos\":[]}" else "<h1>Fixture</h1>") }
         val client = XVideosClient(network)
