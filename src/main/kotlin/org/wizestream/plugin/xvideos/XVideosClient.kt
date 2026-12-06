@@ -22,9 +22,9 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 internal class XVideosClient(downloader: Downloader, timeoutMillis: Long = XVideosRequests.DEFAULT_TIMEOUT_MILLIS) {
     private val requests = XVideosRequests(downloader, timeoutMillis)
 
-    fun getPage(url: String): Document {
+    fun getPage(url: String, languagePreference: String = "en-US,en;q=0.8"): Document {
         val requestUrl = XVideosUrls.siteUrl(url)
-        val response = requests.get(requestUrl, headers())
+        val response = requests.get(requestUrl, headers() + mapOf("Accept-Language" to listOf(languagePreference)))
         val body = boundedBody(response)
         val finalUrl = XVideosUrls.siteUrl(response.latestUrl().ifBlank { requestUrl })
         val document = Jsoup.parse(body, finalUrl)

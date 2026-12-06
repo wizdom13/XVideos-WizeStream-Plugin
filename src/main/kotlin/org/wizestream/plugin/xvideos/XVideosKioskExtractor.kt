@@ -12,17 +12,19 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 class XVideosKioskExtractor(service: XVideosService, handler: ListLinkHandler, kioskId: String) :
     KioskExtractor<StreamInfoItem>(service, handler, kioskId) {
     private lateinit var document: Document
+    private val requestLocale by lazy { KioskRequestLocale.capture(NewPipe.getPreferredLocalization(), NewPipe.getPreferredContentCountry()) }
 
     override fun getName(): String = XVideosService.VIDEOS_KIOSK
-    override fun onFetchPage(downloader: Downloader) { document = XVideosClient(downloader).getPage(url) }
+    override fun onFetchPage(downloader: Downloader) { document = XVideosClient(downloader).getPage(url, requestLocale.acceptLanguage) }
 
     override fun getInitialPage(): InfoItemsPage<StreamInfoItem> {
         assertPageFetched()
-        return XVideosCatalog.parse(document, url, serviceId)
+        return requestLocale.bind(XVideosCatalog.parse(document, url, serviceId))
     }
 
     override fun getPage(page: Page): InfoItemsPage<StreamInfoItem> {
+        requestLocale.requireMatching(page)
         val nextUrl = XVideosCatalog.validateContinuation(page.url, url)
-        return XVideosCatalog.parse(XVideosClient(NewPipe.getDownloader()).getPage(nextUrl), nextUrl, serviceId, page.ids.orEmpty().toSet())
+        return requestLocale.bind(XVideosCatalog.parse(XVideosClient(NewPipe.getDownloader()).getPage(nextUrl, requestLocale.acceptLanguage), nextUrl, serviceId, page.ids.orEmpty().toSet()))
     }
 }

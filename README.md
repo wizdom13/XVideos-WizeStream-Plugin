@@ -319,3 +319,7 @@ Tests use synthetic, non-explicit fixtures. Provider names identify the supporte
 not imply affiliation.
 
 Licensed under **GPL-3.0-or-later**; see [LICENSE](LICENSE).
+
+### Kiosk localization and freshness
+
+The kiosk sends the selected language and content country as a standard HTTP language preference, and scopes continuation tokens to that preference. This is a locale hint, not a verified provider-side country selector or browser-personalization API. The provider can ignore it. No IP spoofing, cookies, age-verification or geographic bypass is introduced. Existing kiosk identities and stream metadata caching are unchanged. Old unscoped saved continuations require a first-page refresh. Hosts with the new plugin kiosk freshness policy revalidate visible idle listings independently of media metadata; provider homepage parity remains unverified.
