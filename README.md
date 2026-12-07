@@ -4,8 +4,8 @@ A Kotlin service plugin implementing **native WizeStream plugin API 2.0**. It ad
 **XVideos** to WizeStream's service selector and uses the host's networking, player,
 search, subscriptions, history, local playlists, and download interface.
 
-- **Plugin:** `org.wizestream.plugin.xvideos`, version **1.0.2** (`versionCode: 3`).
-- **Host:** WizeStream **1.54.0 or newer** (`versionCode: 1054000`). This baseline includes
+- **Plugin:** `org.wizestream.plugin.xvideos`, version **1.1.0** (`versionCode: 5`).
+- **Host:** WizeStream with `kiosk-filters` (version code at least `1063000`), Android **7/API 24 or newer**.
   the native-plugin release compatibility fix and completed-HLS download support.
 - **Android:** **7/API 24 or newer**.
 - **Contract:** `host: "wizestream"`, `apiVersion: "2.0"`.
@@ -323,3 +323,7 @@ Licensed under **GPL-3.0-or-later**; see [LICENSE](LICENSE).
 ### Kiosk localization and freshness
 
 The kiosk sends the selected language and content country as a standard HTTP language preference, and scopes continuation tokens to that preference. This is a locale hint, not a verified provider-side country selector or browser-personalization API. The provider can ignore it. No IP spoofing, cookies, age-verification or geographic bypass is introduced. Existing kiosk identities and stream metadata caching are unchanged. Old unscoped saved continuations require a first-page refresh. Hosts with the new plugin kiosk freshness policy revalidate visible idle listings independently of media metadata; provider homepage parity remains unverified.
+
+### Discovery filter compatibility (candidate)
+
+One complete provider-published listing route can be selected at a time. Only recognized first-page ranking/category/tag route shapes observed in the provider navigation are exposed; no arbitrary destination or guessed combination is accepted. Filtered continuations use a separate exact route validator; existing default and search validation is unchanged. Options are searchable and held briefly in memory. Neutral fixtures cover the candidate route grammar, not live provider behavior. CI uses exact candidate host commit `a805da767e2fc90cdc40d1ac1a7d23cf78a08a74`. Do not merge/publish before host capability and provider acceptance.

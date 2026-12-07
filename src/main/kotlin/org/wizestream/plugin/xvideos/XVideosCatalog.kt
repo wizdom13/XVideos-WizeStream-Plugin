@@ -14,9 +14,11 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector
 
 internal object XVideosCatalog {
-    fun parse(document: Document, pageUrl: String, serviceId: Int, seen: Set<String> = emptySet()): InfoItemsPage<StreamInfoItem> {
-        val finalUrl = validateContinuation(document.location().ifBlank { pageUrl }, pageUrl, 0)
-        if (listingPage(finalUrl) != listingPage(pageUrl)) throw ParsingException("XVideos redirected the requested listing page")
+    fun parse(document: Document, pageUrl: String, serviceId: Int, seen: Set<String> = emptySet(), filtered: Boolean = false): InfoItemsPage<StreamInfoItem> {
+        val target = document.location().ifBlank { pageUrl }
+        val finalUrl = if (filtered) XVideosFilteredRoute.validateContinuation(target, pageUrl, 0) else validateContinuation(target, pageUrl, 0)
+        val pageNumber: (String) -> Int = if (filtered) XVideosFilteredRoute::pageNumber else ::listingPage
+        if (pageNumber(finalUrl) != pageNumber(pageUrl)) throw ParsingException("XVideos redirected the requested listing page")
         val root = document.selectFirst("#content .mozaique")
             ?: document.selectFirst("#main .mozaique")
             ?: document.selectFirst(".mozaique")
@@ -26,7 +28,7 @@ internal object XVideosCatalog {
         if (collector.items.isEmpty() && seen.isNotEmpty() && root.select(".thumb-block").isNotEmpty()) {
             return InfoItemsPage(collector.items, null, collector.errors)
         }
-        val next = try { nextPage(document, finalUrl) } catch (error: ParsingException) {
+        val next = try { nextPage(document, finalUrl, filtered) } catch (error: ParsingException) {
             if (collector.items.isEmpty()) throw error
             return InfoItemsPage(collector.items, null, collector.errors + error)
         }
@@ -129,7 +131,7 @@ internal object XVideosCatalog {
     private fun continuation(url: String, seen: Set<String>, collector: StreamInfoItemsCollector): Page =
         Page(url, null, (seen + collector.items.map { XVideosUrls.streamId(it.url) }).toList().takeLast(2048), null, null)
 
-    private fun nextPage(document: Document, currentUrl: String): Page? {
+    private fun nextPage(document: Document, currentUrl: String, filtered: Boolean): Page? {
         val links = document.select("a[rel=next][href], link[rel=next][href], .pagination a.next[href], .pagination .next a[href], a.next-page[href]")
         val marker = links.firstOrNull() ?: document.select(".pagination a[href]").firstOrNull {
             it.text().trim().lowercase(Locale.ROOT) in setOf("next", "next page", ">", ">>", "›", "»")
@@ -143,9 +145,10 @@ internal object XVideosCatalog {
             if (href.startsWith('?')) currentUrl.substringBefore('?').substringBefore('#') + href
             else URI(currentUrl).resolve(href).toString()
         } catch (cause: IllegalArgumentException) { throw ParsingException("Invalid XVideos pagination URL", cause) }
-        val currentPage = listingPage(currentUrl)
+        val currentPage = if (filtered) XVideosFilteredRoute.pageNumber(currentUrl) else listingPage(currentUrl)
         if (currentPage == XVideosUrls.MAX_PAGE) return null
-        return Page(validateContinuation(resolved, currentUrl, currentPage + 1))
+        return Page(if (filtered) XVideosFilteredRoute.validateContinuation(resolved, currentUrl, currentPage + 1)
+            else validateContinuation(resolved, currentUrl, currentPage + 1))
     }
 
     private fun listingKind(uri: URI): String = if (uri.path in setOf("", "/", "/new", "/new/")) "new"
