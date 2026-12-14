@@ -49,6 +49,25 @@ class XVideosStreamExtractorTest {
     }
 
     @Test
+    fun explicitVideoKeywordsAreExposedWithoutAdditionalRequests() {
+        network.schema = """{"@type":"VideoObject","keywords":[" Nature ","Music","Nature",null,42,"","bad\nlabel"]}"""
+        val info = StreamInfo.getInfo(service, WATCH)
+        assertEquals(listOf("Nature", "Music"), info.tags)
+        assertEquals(18, info.ageLimit)
+        assertEquals(listOf(WATCH), network.requests.map { it.url() })
+    }
+
+    @Test
+    fun keywordStringsAndArraysAreBoundedAndOptional() {
+        network.schema = """{"@type":"VideoObject","keywords":"Science, Nature,Science, "}"""
+        assertEquals(listOf("Science", "Nature"), extract().tags)
+        network.schema = """{"@type":"VideoObject","keywords":${(0 until 150).joinToString(",", "[", "]") { "\"topic-$it\"" }}}"""
+        assertEquals((0 until 100).map { "topic-$it" }, extract().tags)
+        network.schema = """{"@type":"VideoObject"}"""
+        assertTrue(extract().tags.isEmpty())
+    }
+
+    @Test
     fun mp4DownloadsAndAdaptivePlaybackKeepSignedUrlsAndRequestHeaders() {
         val extractor = extract()
         val files = extractor.videoStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }

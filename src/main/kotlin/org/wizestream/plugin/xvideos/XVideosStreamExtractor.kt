@@ -160,6 +160,21 @@ class XVideosStreamExtractor(service: XVideosService, linkHandler: LinkHandler) 
 
     override fun getTextualUploadDate(): String? = schema.getString("uploadDate")?.takeIf(String::isNotBlank)
     override fun getUploadDate(): DateWrapper? = XVideosPlayerData.date(textualUploadDate)?.let(::DateWrapper)
+    // Consume explicit per-video metadata from the already validated response only.
+    // No extra request or inferred catalog/search capability is needed.
+    override fun getTags(): List<String> {
+        val keywords = when (val value = schema["keywords"]) {
+            is String -> value.take(32_000).split(',', limit = 201).asSequence().take(200)
+            is List<*> -> value.asSequence().take(200).filterIsInstance<String>()
+            else -> emptySequence()
+        }
+        return keywords.map(String::trim)
+            .filter { it.isNotBlank() && it.length <= 160 && it.none(Char::isISOControl) }
+            .distinct()
+            .take(100)
+            .toList()
+    }
+
     override fun getAgeLimit(): Int = 18
     override fun getHost(): String = "xvideos.com"
     override fun getStreamType(): StreamType = StreamType.VIDEO_STREAM
