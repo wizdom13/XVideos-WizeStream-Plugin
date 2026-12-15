@@ -4,7 +4,7 @@ A Kotlin service plugin implementing **native WizeStream plugin API 2.0**. It ad
 **XVideos** to WizeStream's service selector and uses the host's networking, player,
 search, subscriptions, history, local playlists, and download interface.
 
-- **Plugin:** `org.wizestream.plugin.xvideos`, version **1.1.0** (`versionCode: 5`).
+- **Plugin:** `org.wizestream.plugin.xvideos`, version **1.2.0** (`versionCode: 6`).
 - **Host:** WizeStream with `kiosk-filters` (version code at least `1063000`), Android **7/API 24 or newer**.
   the native-plugin release compatibility fix and completed-HLS download support.
 - **Android:** **7/API 24 or newer**.
